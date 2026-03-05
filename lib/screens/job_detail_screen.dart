@@ -166,6 +166,13 @@ class _JobDetailContent extends StatelessWidget {
                     value: '${job.capacity}名',
                   ),
                 ],
+                if (job.capacity > 0) ...[
+                  const SizedBox(height: 14),
+                  _CapacitySection(
+                    applied: job.appliedCount,
+                    capacity: job.capacity,
+                  ),
+                ],
               ],
             ),
           ),
@@ -321,6 +328,62 @@ class _JobDetailContent extends StatelessWidget {
           RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
           (m) => '${m[1]},',
         );
+  }
+}
+
+class _CapacitySection extends StatelessWidget {
+  const _CapacitySection({required this.applied, required this.capacity});
+
+  final int applied;
+  final int capacity;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = (applied / capacity).clamp(0.0, 1.0);
+    final remaining = (capacity - applied).clamp(0, capacity);
+
+    Color barColor = AppColors.payGreen;
+    if (ratio >= 0.9) {
+      barColor = AppColors.error;
+    } else if (ratio >= 0.6) {
+      barColor = const Color(0xFFFF9F40);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              remaining > 0 ? '残り$remaining枠' : '満員',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: ratio >= 0.9 ? AppColors.error : AppColors.textPrimary,
+              ),
+            ),
+            Text(
+              '$applied / $capacity 名',
+              style: const TextStyle(
+                fontSize: 12,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: LinearProgressIndicator(
+            value: ratio,
+            backgroundColor: AppColors.divider,
+            valueColor: AlwaysStoppedAnimation(barColor),
+            minHeight: 6,
+          ),
+        ),
+      ],
+    );
   }
 }
 

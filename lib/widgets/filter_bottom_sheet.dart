@@ -14,6 +14,7 @@ class FilterBottomSheet extends ConsumerStatefulWidget {
 class _FilterBottomSheetState extends ConsumerState<FilterBottomSheet> {
   late String _selectedPlace;
   late double _minPay;
+  late SortType _sortType;
 
   @override
   void initState() {
@@ -21,12 +22,14 @@ class _FilterBottomSheetState extends ConsumerState<FilterBottomSheet> {
     final filter = ref.read(filterProvider);
     _selectedPlace = filter.selectedPlace;
     _minPay = filter.minPay.toDouble();
+    _sortType = filter.sortType;
   }
 
   void _applyFilter() {
     ref.read(filterProvider.notifier)
       ..setPlace(_selectedPlace)
-      ..setMinPay(_minPay.toInt());
+      ..setMinPay(_minPay.toInt())
+      ..setSortType(_sortType);
     Navigator.pop(context);
   }
 
@@ -34,9 +37,10 @@ class _FilterBottomSheetState extends ConsumerState<FilterBottomSheet> {
     setState(() {
       _selectedPlace = '';
       _minPay = 0;
+      _sortType = SortType.dateAsc;
     });
-    ref.read(filterProvider.notifier).reset();
-    // 検索クエリはそのまま維持する (検索バーは独立)
+    // 検索クエリは維持、フィルタのみリセット
+    ref.read(filterProvider.notifier).resetFilters();
   }
 
   @override
@@ -44,9 +48,9 @@ class _FilterBottomSheetState extends ConsumerState<FilterBottomSheet> {
     final places = ref.watch(placesProvider);
 
     return DraggableScrollableSheet(
-      initialChildSize: 0.6,
-      minChildSize: 0.4,
-      maxChildSize: 0.85,
+      initialChildSize: 0.72,
+      minChildSize: 0.5,
+      maxChildSize: 0.92,
       expand: false,
       builder: (context, scrollController) {
         return Container(
@@ -74,7 +78,7 @@ class _FilterBottomSheetState extends ConsumerState<FilterBottomSheet> {
                 child: Row(
                   children: [
                     const Text(
-                      '絞り込み',
+                      '絞り込み・並び替え',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w800,
@@ -93,7 +97,10 @@ class _FilterBottomSheetState extends ConsumerState<FilterBottomSheet> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close, color: AppColors.textSecondary),
+                      icon: const Icon(
+                        Icons.close,
+                        color: AppColors.textSecondary,
+                      ),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
@@ -106,6 +113,55 @@ class _FilterBottomSheetState extends ConsumerState<FilterBottomSheet> {
                   controller: scrollController,
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
                   children: [
+                    // 並び替えセクション
+                    const Text(
+                      '並び替え',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: SortType.values.map((sort) {
+                        final isSelected = _sortType == sort;
+                        return GestureDetector(
+                          onTap: () => setState(() => _sortType = sort),
+                          child: AnimatedContainer(
+                            duration: const Duration(milliseconds: 150),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color:
+                                  isSelected ? AppColors.primary : Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isSelected
+                                    ? AppColors.primary
+                                    : AppColors.divider,
+                                width: isSelected ? 1.5 : 1,
+                              ),
+                            ),
+                            child: Text(
+                              sort.label,
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: isSelected
+                                    ? Colors.white
+                                    : AppColors.textPrimary,
+                              ),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                    const SizedBox(height: 28),
                     // 勤務地セクション
                     const Text(
                       '勤務地',
@@ -125,12 +181,14 @@ class _FilterBottomSheetState extends ConsumerState<FilterBottomSheet> {
                           isSelected: _selectedPlace.isEmpty,
                           onTap: () => setState(() => _selectedPlace = ''),
                         ),
-                        ...places.map((place) => _PlaceChip(
-                              label: place,
-                              isSelected: _selectedPlace == place,
-                              onTap: () =>
-                                  setState(() => _selectedPlace = place),
-                            )),
+                        ...places.map(
+                          (place) => _PlaceChip(
+                            label: place,
+                            isSelected: _selectedPlace == place,
+                            onTap: () =>
+                                setState(() => _selectedPlace = place),
+                          ),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 28),

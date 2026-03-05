@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/jobs_provider.dart';
 import '../providers/applied_jobs_provider.dart';
@@ -12,6 +13,7 @@ class ApplyButton extends ConsumerStatefulWidget {
   });
 
   final String jobId;
+
   /// compact=true: カード内の小さいボタン / false: 詳細画面のフルボタン
   final bool compact;
 
@@ -46,6 +48,7 @@ class _ApplyButtonState extends ConsumerState<ApplyButton>
   Future<void> _handleTap() async {
     if (_isProcessing) return;
 
+    HapticFeedback.lightImpact();
     await _scaleController.forward();
     await _scaleController.reverse();
 
@@ -57,6 +60,7 @@ class _ApplyButtonState extends ConsumerState<ApplyButton>
         await ref.read(jobsProvider.notifier).unapplyJob(widget.jobId);
       } else {
         await ref.read(jobsProvider.notifier).applyJob(widget.jobId);
+        HapticFeedback.mediumImpact();
       }
     } finally {
       if (mounted) setState(() => _isProcessing = false);
@@ -122,7 +126,7 @@ class _CompactButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: isApplied ? AppColors.primary : Colors.transparent,
           border: Border.all(
-            color: isApplied ? AppColors.primary : AppColors.primary,
+            color: AppColors.primary,
             width: 1.5,
           ),
           borderRadius: BorderRadius.circular(8),

@@ -7,12 +7,14 @@ final filteredJobsProvider = Provider<AsyncValue<List<Job>>>((ref) {
   final jobsAsync = ref.watch(jobsProvider);
   final filter = ref.watch(filterProvider);
 
-  return jobsAsync.whenData((jobs) => _applyFilter(jobs, filter));
+  return jobsAsync.whenData((jobs) {
+    final filtered = _applyFilter(jobs, filter);
+    return _applySort(filtered, filter.sortType);
+  });
 });
 
 List<Job> _applyFilter(List<Job> jobs, FilterState filter) {
   return jobs.where((job) {
-    // キーワード検索
     if (filter.searchQuery.isNotEmpty) {
       final q = filter.searchQuery.toLowerCase();
       final match = job.title.toLowerCase().contains(q) ||
@@ -23,14 +25,30 @@ List<Job> _applyFilter(List<Job> jobs, FilterState filter) {
       if (!match) return false;
     }
 
-    // 勤務地フィルタ
     if (filter.selectedPlace.isNotEmpty && job.place != filter.selectedPlace) {
       return false;
     }
 
-    // 最低時給フィルタ
+    if (filter.selectedCategory.isNotEmpty &&
+        job.category != filter.selectedCategory) {
+      return false;
+    }
+
     if (job.pay < filter.minPay) return false;
 
     return true;
   }).toList();
+}
+
+List<Job> _applySort(List<Job> jobs, SortType sortType) {
+  final sorted = List<Job>.from(jobs);
+  switch (sortType) {
+    case SortType.dateAsc:
+      break; // モックデータの順序を維持
+    case SortType.payDesc:
+      sorted.sort((a, b) => b.pay.compareTo(a.pay));
+    case SortType.popularityDesc:
+      sorted.sort((a, b) => b.appliedCount.compareTo(a.appliedCount));
+  }
+  return sorted;
 }

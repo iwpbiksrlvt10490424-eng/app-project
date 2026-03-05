@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/filtered_jobs_provider.dart';
 import '../providers/filter_provider.dart';
+import '../providers/categories_provider.dart';
+import '../providers/jobs_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/job_card.dart';
 import '../widgets/filter_bottom_sheet.dart';
@@ -41,12 +43,16 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
     );
   }
 
+  Future<void> _refresh() async {
+    ref.invalidate(jobsProvider);
+    await ref.read(jobsProvider.future);
+  }
+
   @override
   Widget build(BuildContext context) {
     final filteredAsync = ref.watch(filteredJobsProvider);
     final filter = ref.watch(filterProvider);
-    final hasActiveFilter =
-        filter.selectedPlace.isNotEmpty || filter.minPay > 0;
+    final hasActiveFilter = filter.activeFilterCount > 0;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -62,6 +68,35 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
           ),
         ),
         actions: [
+          PopupMenuButton<SortType>(
+            icon: const Icon(Icons.sort_rounded),
+            tooltip: '並び替え',
+            onSelected: (sort) {
+              ref.read(filterProvider.notifier).setSortType(sort);
+            },
+            itemBuilder: (_) => SortType.values
+                .map(
+                  (s) => PopupMenuItem(
+                    value: s,
+                    child: Row(
+                      children: [
+                        Icon(
+                          filter.sortType == s
+                              ? Icons.radio_button_checked
+                              : Icons.radio_button_unchecked,
+                          size: 18,
+                          color: filter.sortType == s
+                              ? AppColors.primary
+                              : AppColors.textLight,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(s.label),
+                      ],
+                    ),
+                  ),
+                )
+                .toList(),
+          ),
           Badge(
             isLabelVisible: hasActiveFilter,
             backgroundColor: AppColors.primary,
@@ -76,7 +111,6 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
       ),
       body: Column(
         children: [
-          // 検索バー
           _SearchBar(
             controller: _searchController,
             query: filter.searchQuery,
@@ -87,44 +121,60 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
               ref.read(filterProvider.notifier).setSearchQuery('');
             },
           ),
-          // アクティブフィルタ表示行
+          _CategoryChipsRow(
+            selectedCategory: filter.selectedCategory,
+            onCategorySelected: (cat) =>
+                ref.read(filterProvider.notifier).setCategory(cat),
+          ),
           if (hasActiveFilter) _ActiveFilterRow(filter: filter),
-          // 一覧
           Expanded(
             child: filteredAsync.when(
               loading: () => const _LoadingView(),
               error: (e, _) => _ErrorView(
-                onRetry: () => ref.invalidate(filteredJobsProvider),
+                onRetry: () => ref.invalidate(jobsProvider),
               ),
               data: (jobs) {
                 if (jobs.isEmpty) {
-                  return const _EmptyView();
+                  return _EmptyView(
+                    hasFilter: filter.isActive,
+                    onReset: () {
+                      _searchController.clear();
+                      ref.read(filterProvider.notifier).reset();
+                    },
+                  );
                 }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                      child: Text(
-                        '${jobs.length}件の仕事',
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w500,
+                return RefreshIndicator(
+                  color: AppColors.primary,
+                  onRefresh: _refresh,
+                  child: CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        sliver: SliverToBoxAdapter(
+                          child: Text(
+                            '${jobs.length}件の仕事',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                    Expanded(
-                      child: ListView.builder(
+                      SliverPadding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 32),
-                        itemCount: jobs.length,
-                        itemBuilder: (_, i) => JobCard(
-                          job: jobs[i],
-                          onTap: () => _navigateToDetail(jobs[i].id),
+                        sliver: SliverList(
+                          delegate: SliverChildBuilderDelegate(
+                            (_, i) => JobCard(
+                              job: jobs[i],
+                              onTap: () => _navigateToDetail(jobs[i].id),
+                            ),
+                            childCount: jobs.length,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 );
               },
             ),
@@ -135,7 +185,73 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
   }
 }
 
-// ─── サブウィジェット ───────────────────────────────────────────
+// ─── カテゴリチップ行 ─────────────────────────────────────────────
+
+class _CategoryChipsRow extends ConsumerWidget {
+  const _CategoryChipsRow({
+    required this.selectedCategory,
+    required this.onCategorySelected,
+  });
+
+  final String selectedCategory;
+  final ValueChanged<String> onCategorySelected;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final categories = ref.watch(categoriesProvider);
+    if (categories.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      color: Colors.white,
+      height: 46,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        itemCount: categories.length + 1,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (_, i) {
+          final isAll = i == 0;
+          final category = isAll ? '' : categories[i - 1];
+          final label = isAll ? 'すべて' : category;
+          final isSelected =
+              isAll ? selectedCategory.isEmpty : selectedCategory == category;
+          final color = isAll
+              ? AppColors.primary
+              : AppColors.getCategoryColor(category);
+
+          return Center(
+            child: GestureDetector(
+              onTap: () => onCategorySelected(isAll ? '' : category),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isSelected ? color : Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isSelected ? color : AppColors.divider,
+                  ),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color:
+                        isSelected ? Colors.white : AppColors.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+// ─── 検索バー ─────────────────────────────────────────────────────
 
 class _SearchBar extends StatelessWidget {
   const _SearchBar({
@@ -154,7 +270,7 @@ class _SearchBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       color: Colors.white,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
       child: TextField(
         controller: controller,
         onChanged: onChanged,
@@ -182,6 +298,8 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
+// ─── アクティブフィルタ行 ─────────────────────────────────────────
+
 class _ActiveFilterRow extends StatelessWidget {
   const _ActiveFilterRow({required this.filter});
 
@@ -197,6 +315,12 @@ class _ActiveFilterRow extends StatelessWidget {
           child: Wrap(
             spacing: 6,
             children: [
+              if (filter.selectedCategory.isNotEmpty)
+                _FilterChipBadge(
+                  label: filter.selectedCategory,
+                  onRemove: () =>
+                      ref.read(filterProvider.notifier).setCategory(''),
+                ),
               if (filter.selectedPlace.isNotEmpty)
                 _FilterChipBadge(
                   label: '📍 ${filter.selectedPlace}',
@@ -258,6 +382,8 @@ class _FilterChipBadge extends StatelessWidget {
   }
 }
 
+// ─── Loading / Error / Empty ──────────────────────────────────────
+
 class _LoadingView extends StatelessWidget {
   const _LoadingView();
 
@@ -310,7 +436,7 @@ class _SkeletonCardState extends State<_SkeletonCard>
         return Opacity(
           opacity: _animation.value,
           child: Container(
-            height: 110,
+            height: 130,
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
@@ -367,7 +493,10 @@ class _ErrorView extends StatelessWidget {
 }
 
 class _EmptyView extends StatelessWidget {
-  const _EmptyView();
+  const _EmptyView({required this.hasFilter, required this.onReset});
+
+  final bool hasFilter;
+  final VoidCallback onReset;
 
   @override
   Widget build(BuildContext context) {
@@ -397,6 +526,13 @@ class _EmptyView extends StatelessWidget {
                 height: 1.6,
               ),
             ),
+            if (hasFilter) ...[
+              const SizedBox(height: 24),
+              OutlinedButton(
+                onPressed: onReset,
+                child: const Text('条件をリセット'),
+              ),
+            ],
           ],
         ),
       ),
