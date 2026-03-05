@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/job.dart';
 import '../providers/jobs_provider.dart';
 import '../providers/applied_jobs_provider.dart';
+import '../providers/saved_jobs_provider.dart';
 import '../theme/app_theme.dart';
 import '../widgets/apply_button.dart';
 
@@ -38,6 +40,7 @@ class JobDetailScreen extends ConsumerWidget {
 
     final categoryColor = AppColors.getCategoryColor(job.category);
     final isApplied = ref.watch(appliedJobIdsProvider).contains(jobId);
+    final isSaved = ref.watch(savedJobsProvider).contains(jobId);
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -58,6 +61,29 @@ class JobDetailScreen extends ConsumerWidget {
               ),
               overflow: TextOverflow.ellipsis,
             ),
+            actions: [
+              IconButton(
+                icon: Icon(
+                  isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+                  color: Colors.white,
+                ),
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  ref.read(savedJobsProvider.notifier).toggle(jobId);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(isSaved ? 'お気に入りから削除しました' : 'お気に入りに追加しました'),
+                      behavior: SnackBarBehavior.floating,
+                      duration: const Duration(seconds: 2),
+                      backgroundColor: AppColors.textPrimary,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
             flexibleSpace: FlexibleSpaceBar(
               collapseMode: CollapseMode.pin,
               background: Container(

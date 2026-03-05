@@ -58,15 +58,7 @@ class _JobListScreenState extends ConsumerState<JobListScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.white,
-        title: const Text(
-          'SUKIE',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 26,
-            fontWeight: FontWeight.w900,
-            letterSpacing: -1,
-          ),
-        ),
+        title: const Text('求人を探す'),
         actions: [
           PopupMenuButton<SortType>(
             icon: const Icon(Icons.sort_rounded),

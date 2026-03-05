@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'theme/app_theme.dart';
-import 'screens/job_list_screen.dart';
+import 'screens/splash_screen.dart';
 
 class App extends StatelessWidget {
   const App({super.key});
@@ -11,7 +11,7 @@ class App extends StatelessWidget {
       title: 'SUKIE',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      home: const JobListScreen(),
+      home: const SplashScreen(),
     );
   }
 }
